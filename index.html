@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trilha de Mentoria de Cibersegurança - 17 Aulas com Bloqueio Progressivo</title>
+    <style>
+        /* ========================================================= */
+        /* 2. Estilos CSS (Visual do Site - TryHackMe Style) */
+        /* ========================================================= */
+        :root {
+            --cor-primaria: #1a4b64; /* Azul Escuro */
+            --cor-secundaria: #d9534f; /* Vermelho/Laranja */
+            --cor-fundo: #f4f7f6;
+            --cor-texto: #333;
+            --cor-terminal-bg: #2c3e50;
+            --cor-terminal-text: #2ecc71;
+            --cor-sucesso: #5cb85c;
+            --cor-erro: #d9534f;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            background-color: var(--cor-fundo);
+            color: var(--cor-texto);
+            margin: 0;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Menu Lateral (Navegação) */
+        #sidebar {
+            width: 280px;
+            background-color: var(--cor-primaria);
+            color: white;
+            padding: 20px;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+            position: fixed;
+            height: 100%;
+            overflow-y: auto;
+            z-index: 100;
+        }
+
+        #sidebar h2 {
+            text-align: center;
+            border-bottom: 2px solid #557997;
+            padding-bottom: 15px;
+            margin-top: 0;
+            color: white;
+        }
+
+        .lesson-link {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            color: #ccc;
+            text-decoration: none;
+            border-bottom: 1px solid #3d6a83;
+            transition: background-color 0.3s, color 0.3s, padding-left 0.3s;
+        }
+
+        .lesson-link.unlocked:hover, .lesson-link.active.unlocked {
+            background-color: #3d6a83;
+            color: white;
+            padding-left: 15px;
+        }
+
+        .lesson-link.locked {
+            color: #777; /* Cor mais apagada para bloqueado */
+            cursor: not-allowed;
+        }
+        
+        /* Ícones de Status */
+        .status-icon {
+            font-size: 1.1em;
+        }
+
+        .status-icon.completed {
+            color: var(--cor-sucesso);
+        }
+        
+        .status-icon.locked {
+            color: var(--cor-erro);
+        }
+        
+        /* Conteúdo Principal */
+        #content-area {
+            flex-grow: 1;
+            margin-left: 280px; /* Offset para o sidebar */
+            padding: 40px;
+        }
+
+        header {
+            background-color: #fff;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Estilos de Conteúdo */
+        .lesson-content {
+            background-color: #fff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            min-height: 500px;
+        }
+
+        .lesson-content h2, .lesson-content h3 {
+            color: var(--cor-secundaria);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 5px;
+            margin-top: 30px;
+        }
+
+        .analogy {
+            background-color: #e6f7ff;
+            border-left: 5px solid #31708f;
+            padding: 15px;
+            margin: 15px 0;
+            font-style: italic;
+        }
+
+        /* Estilos Interativos (Quiz, Flashcard, Terminal) */
+        .interactive-box {
+            border: 1px solid #ccc;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+        
+        .quiz-option {
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .quiz-option:hover {
+            background-color: #f0f0f0;
+        }
+
+        .quiz-question {
+            margin-top: 20px;
+            padding-top: 10px;
+            border-top: 1px dashed #ddd;
+        }
+
+        .correct { background-color: #d4edda !important; border-color: #c3e6cb !important; }
+        .incorrect { background-color: #f8d7da !important; border-color: #f5c6cb !important; }
+
+        .quiz-result {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        .quiz-result.passed {
+            background-color: #d4edda;
+            color: var(--cor-sucesso);
+        }
+
+        .quiz-result.failed {
+            background-color: #f8d7da;
+            color: var(--cor-erro);
+        }
+        
+        .lock-message {
+            text-align: center;
+            padding: 50px;
+            background-color: #ffe0e0;
+            border: 2px solid var(--cor-erro);
+            border-radius: 8px;
+            margin-top: 50px;
+        }
+
+        /* Outros estilos (terminal, flag) omitidos para brevidade, mas mantidos no código JS */
+    </style>
+</head>
+<body>
+
+    <nav id="sidebar">
+        <h2>Trilha de Cibersegurança</h2>
+        <a href="#aula1" class="lesson-link unlocked active" data-id="aula1">
+            <span>1. Fundamentos de Computadores e SO</span>
+            <span class="status-icon" id="status-aula1"></span>
+        </a>
+        <a href="#aula2" class="lesson-link locked" data-id="aula2">
+            <span>2. Linux Básico e Comandos Essenciais</span>
+            <span class="status-icon locked" id="status-aula2">🔒</span>
+        </a>
+        <a href="#aula3" class="lesson-link locked" data-id="aula3">
+            <span>3. Fundamentos de Redes I (IP, TCP/UDP, DNS)</span>
+            <span class="status-icon locked" id="status-aula3">🔒</span>
+        </a>
+        <a href="#aula4" class="lesson-link locked" data-id="aula4">
+            <span>4. Fundamentos de Redes II (OSI/TCP-IP e práticas)</span>
+            <span class="status-icon locked" id="status-aula4">🔒</span>
+        </a>
+        <a href="#aula5" class="lesson-link locked" data-id="aula5">
+            <span>5. Princípios de Segurança da Informação (CIA)</span>
+            <span class="status-icon locked" id="status-aula5">🔒</span>
+        </a>
+        <a href="#aula6" class="lesson-link locked" data-id="aula6">
+            <span>6. Tipos de Ataques Cibernéticos</span>
+            <span class="status-icon locked" id="status-aula6">🔒</span>
+        </a>
+        <a href="#aula7" class="lesson-link locked" data-id="aula7">
+            <span>7. Engenharia Social e Segurança Humana</span>
+            <span class="status-icon locked" id="status-aula7">🔒</span>
+        </a>
+        <a href="#aula8" class="lesson-link locked" data-id="aula8">
+            <span>8. Fundamentos de Defesa: Firewalls e Antivírus</span>
+            <span class="status-icon locked" id="status-aula8">🔒</span>
+        </a>
+        <a href="#aula9" class="lesson-link locked" data-id="aula9">
+            <span>9. Criptografia Simétrica e Assimétrica</span>
+            <span class="status-icon locked" id="status-aula9">🔒</span>
+        </a>
+        <a href="#aula10" class="lesson-link locked" data-id="aula10">
+            <span>10. Hashes e Assinaturas Digitais</span>
+            <span class="status-icon locked" id="status-aula10">🔒</span>
+        </a>
+        <a href="#aula11" class="lesson-link locked" data-id="aula11">
+            <span>11. PKI e Certificados Digitais</span>
+            <span class="status-icon locked" id="status-aula11">🔒</span>
+        </a>
+        <a href="#aula12" class="lesson-link locked" data-id="aula12">
+            <span>12. AAA: Autenticação, Autorização e Contabilidade</span>
+            <span class="status-icon locked" id="status-aula12">🔒</span>
+        </a>
+        <a href="#aula13" class="lesson-link locked" data-id="aula13">
+            <span>13. Firewalls Avançados</span>
+            <span class="status-icon locked" id="status-aula13">🔒</span>
+        </a>
+        <a href="#aula14" class="lesson-link locked" data-id="aula14">
+            <span>14. IDS, IPS e Honeypots</span>
+            <span class="status-icon locked" id="status-aula14">🔒</span>
+        </a>
+        <a href="#aula15" class="lesson-link locked" data-id="aula15">
+            <span>15. VPNs e Protocolos Seguros (TLS, SSH, IPsec)</span>
+            <span class="status-icon locked" id="status-aula15">🔒</span>
+        </a>
+        <a href="#aula16" class="lesson-link locked" data-id="aula16">
+            <span>16. Redes Sem Fio Seguras (WPA2/WPA3)</span>
+            <span class="status-icon locked" id="status-aula16">🔒</span>
+        </a>
+        <a href="#aula17" class="lesson-link locked" data-id="aula17">
+            <span>17. Endurecimento (Hardening) do Linux</span>
+            <span class="status-icon locked" id="status-aula17">🔒</span>
+        </a>
+    </nav>
+
+    <div id="content-area">
+        <header>
+            <h1>Bem-vinda à Mentoria de Cibersegurança!</h1>
+            <p>Selecione uma aula no menu lateral para começar. **Lembre-se: Você precisa de nota máxima (3/3) no Quiz para desbloquear a próxima aula.**</p>
+        </header>
+
+        <div id="lesson-container" class="lesson-content">
+            </div>
+    </div>
+
+    <script>
+        // Objeto para armazenar a pontuação do aluno (simula um banco de dados)
+        let progress = JSON.parse(localStorage.getItem('mentoriaProgress')) || {};
+
+        // Variável de controle para o quiz.
+        const QUIZ_MAX_SCORE = 3;
+        const LESSON_COUNT = 17;
+
+        // Funções auxiliares para manipulação do progresso
+        function saveProgress() {
+            localStorage.setItem('mentoriaProgress', JSON.stringify(progress));
+            updateSidebarStatus();
+        }
+
+        function isLessonCompleted(lessonId) {
+            return progress[lessonId] === QUIZ_MAX_SCORE;
+        }
+
+        function isLessonUnlocked(lessonId) {
+            if (lessonId === 'aula1') return true;
+            
+            const lessonNumber = parseInt(lessonId.replace('aula', ''));
+            const previousLessonId = `aula${lessonNumber - 1}`;
+            
+            return isLessonCompleted(previousLessonId);
+        }
+
+        function updateSidebarStatus() {
+            for (let i = 1; i <= LESSON_COUNT; i++) {
+                const lessonId = `aula${i}`;
+                const link = document.querySelector(`.lesson-link[data-id="${lessonId}"]`);
+                const statusIcon = document.getElementById(`status-${lessonId}`);
+
+                if (!link || !statusIcon) continue;
+
+                link.classList.remove('locked', 'unlocked');
+                statusIcon.classList.remove('locked', 'completed');
+                statusIcon.textContent = ''; // Limpa o ícone
+
+                if (isLessonCompleted(lessonId)) {
+                    link.classList.add('unlocked');
+                    statusIcon.classList.add('completed');
+                    statusIcon.innerHTML = '✔️';
+                } else if (isLessonUnlocked(lessonId)) {
+                    link.classList.add('unlocked');
+                    statusIcon.innerHTML = `(${progress[lessonId] || 0}/${QUIZ_MAX_SCORE})`;
+                } else {
+                    link.classList.add('locked');
+                    statusIcon.classList.add('locked');
+                    statusIcon.innerHTML = '🔒';
+                }
+            }
+        }
+
+        // =========================================================
+        // Definição das Aulas (Incluindo os Quizzes)
+        // =========================================================
+        const lessons = {
+            /* Estrutura de Conteúdo:
+                1. Conteúdo da Aula
+                2. Funções de Atividades Extras (Desafio 1, Terminal, etc.)
+                3. QUIZ (Estrutura única para o bloqueio progressivo)
+            */
+            'aula1': {
+                title: '🔒 Aula 1: Fundamentos de Computadores e SO',
+                subtitle: 'O Cérebro e o Corpo da Máquina: Hardware, Software e SO',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2>
+                    <p>Entender a arquitetura de um computador. Detalhando Hardware, Software e o SO.</p>
+                    <div class="analogy">A **CPU** é o chef, a **RAM** é a bancada de trabalho, e o **HD/SSD** é a despensa (armazenamento persistente).</div>
+                    
+                    <h3>🧠 Seção 1: Hardware</h3>
+                    <ul><li>CPU: Executa o processamento.</li><li>RAM: Armazenamento temporário e rápido (Volátil).</li></ul>
+                    <h3>🌐 Seção 2: Sistema Operacional (SO)</h3>
+                    <p>O Gerente que fala com o Kernel (coração).</p>
+                    
+                    ${generateQuizHTML('aula1', [
+                        { q: "Qual componente é a 'bancada de trabalho' (rápido e volátil)?", a: 1, options: ["CPU", "RAM", "SSD"] },
+                        { q: "O Kernel é a parte do SO que fala diretamente com o:", a: 0, options: ["Hardware", "Usuário final", "Navegador web"] },
+                        { q: "Qual característica define o armazenamento em SSD/HD?", a: 2, options: ["Volatilidade", "Processamento", "Persistência"] }
+                    ])}
+                `
+            },
+            'aula2': {
+                title: '🐧 Aula 2: Linux Básico e Comandos Essenciais',
+                subtitle: 'Dominando o Terminal (O Segredo do Chef para Controle Total)',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2>
+                    <p>Dominar a interação com o Terminal Linux, a ferramenta essencial do cibersegurança.</p>
+                    <div class="analogy">O Linux dá acesso direto ao Chef (Kernel) sem a interface gráfica do Gerente de Salão.</div>
+                    
+                    <h3>Comandos Essenciais</h3>
+                    <ul><li><code>pwd</code>: Mostra onde você está.</li><li><code>ls</code>: Lista arquivos e pastas.</li><li><code>cd</code>: Muda de diretório.</li></ul>
+                    
+                    ${generateQuizHTML('aula2', [
+                        { q: "Qual comando lista o conteúdo do diretório atual?", a: 2, options: ["cd", "pwd", "ls"] },
+                        { q: "Qual é o principal motivo para o uso do Linux em segurança?", a: 0, options: ["Total controle e transparência", "Sua interface gráfica superior", "Sua baixa velocidade"] },
+                        { q: "O que o comando 'cd ..' faz?", a: 1, options: ["Vai para o diretório raiz", "Sobe um nível de diretório", "Lista o diretório raiz"] }
+                    ])}
+                `
+            },
+            'aula3': {
+                title: '🌐 Aula 3: Fundamentos de Redes I',
+                subtitle: 'IP, TCP/UDP, DNS (A Comunicação entre Cozinhas)',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Entender como os dispositivos se endereçam e se comunicam.</p>
+                    <div class="analogy">O **IP** é o CEP, o **MAC** é o RG da placa, a **Porta** é o número do apartamento (serviço).</div>
+                    <h3>TCP vs. UDP</h3>
+                    <ul><li>**TCP:** Confiável, Lento, com Confirmação (Sites).</li><li>**UDP:** Rápido, Não confiável, sem Confirmação (Streaming).</li></ul>
+                    ${generateQuizHTML('aula3', [
+                        { q: "Qual protocolo é usado para aplicações onde a perda de pacotes é aceitável em favor da velocidade (Ex: Live de vídeo)?", a: 1, options: ["TCP", "UDP", "IPsec"] },
+                        { q: "Qual endereço é fixo de fábrica e só funciona na rede local (LAN)?", a: 2, options: ["Endereço IP", "Endereço DNS", "Endereço MAC"] },
+                        { q: "Qual porta é a padrão para o serviço de acesso a sites (HTTP)?", a: 0, options: ["80", "22", "443"] }
+                    ])}
+                `
+            },
+            'aula4': {
+                title: '🌐 Aula 4: Fundamentos de Redes II',
+                subtitle: 'Modelos OSI/TCP-IP (A Burocracia da Comunicação)',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Compreender a estrutura em camadas dos modelos de rede.</p>
+                    <div class="analogy">O OSI é o modelo de 7 camadas, como o processo burocrático de enviar uma carta.</div>
+                    <h3>Camadas OSI (7)</h3>
+                    <ul><li>Camada 7 (Aplicação): Serviços de usuário (HTTP).</li><li>Camada 4 (Transporte): TCP/UDP.</li><li>Camada 3 (Rede): Endereçamento IP e Roteamento.</li></ul>
+                    ${generateQuizHTML('aula4', [
+                        { q: "Em qual camada do OSI opera o protocolo IP e o roteamento de pacotes?", a: 2, options: ["Camada 7 (Aplicação)", "Camada 4 (Transporte)", "Camada 3 (Rede)"] },
+                        { q: "O modelo TCP/IP, mais prático, possui quantas camadas?", a: 1, options: ["7", "4", "3"] },
+                        { q: "A criptografia SSL/TLS acontece primariamente em qual camada do OSI?", a: 1, options: ["Camada 5 (Sessão)", "Camada 6 (Apresentação)", "Camada 7 (Aplicação)"] }
+                    ])}
+                `
+            },
+            'aula5': {
+                title: '🛡️ Aula 5: Princípios de Segurança da Informação',
+                subtitle: 'O Tripé da Segurança: Confidencialidade, Integridade, Disponibilidade (CIA)',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Estabelecer o Tripé CIA como a fundação da segurança.</p>
+                    <div class="analogy">Proteger sua joia (dado) em três frentes: Segredo, Pureza e Acesso.</div>
+                    <h3>Pilares da CIA</h3>
+                    <ul><li>**Confidencialidade:** Proteger contra leitura não autorizada (Criptografia).</li><li>**Integridade:** Proteger contra alteração (Hashes).</li><li>**Disponibilidade:** Garantir o acesso quando necessário (Backups, Redundância).</li></ul>
+                    ${generateQuizHTML('aula5', [
+                        { q: "Qual pilar é violado por um ataque de Ransomware que criptografa os arquivos?", a: 2, options: ["Confidencialidade", "Integridade", "Disponibilidade"] },
+                        { q: "A principal ferramenta para garantir a Confidencialidade é:", a: 0, options: ["Criptografia", "Backup", "Firewall"] },
+                        { q: "Um ataque de negação de serviço (DDoS) visa violar qual pilar?", a: 1, options: ["Integridade", "Disponibilidade", "Confidencialidade"] }
+                    ])}
+                `
+            },
+            'aula6': {
+                title: '😈 Aula 6: Tipos de Ataques Cibernéticos',
+                subtitle: 'Conhecendo o Inimigo: As Principais Ameaças e suas Táticas',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Classificar os ataques mais comuns.</p>
+                    <div class="analogy">Malware é o termo genérico para a ferramenta do ladrão.</div>
+                    <h3>Tipos Comuns</h3>
+                    <ul><li>**Ransomware:** Criptografa dados, exige resgate.</li><li>**Phishing:** Engenharia Social via email/site falso.</li><li>**DDoS:** Sobrecarga de tráfego para derrubar o sistema.</li></ul>
+                    ${generateQuizHTML('aula6', [
+                        { q: "Qual ataque criptografa os arquivos da vítima e exige pagamento?", a: 1, options: ["Phishing", "Ransomware", "Trojan"] },
+                        { q: "O que é um ataque de 'Spear Phishing'?", a: 2, options: ["Phishing físico (pendrive)", "Phishing genérico em massa", "Phishing direcionado a uma pessoa específica"] },
+                        { q: "Um Cavalo de Troia (Trojan) se disfarça de:", a: 0, options: ["Programa útil", "Atualização de segurança", "Arquivo de texto"] }
+                    ])}
+                `
+            },
+            'aula7': {
+                title: '👤 Aula 7: Engenharia Social e Segurança Humana',
+                subtitle: 'O elo mais fraco: Explorando a mente humana',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Entender que o ser humano é o maior ponto fraco.</p>
+                    <div class="analogy">Engenharia Social é convencer o porteiro a dar a chave, ao invés de arrombar a porta.</div>
+                    <h3>Táticas</h3>
+                    <ul><li>**Pretexto:** Criação de um cenário falso e plausível.</li><li>**Tailgating:** Entrar na área restrita logo após um funcionário.</li><li>**Baiting:** Deixar uma isca física (ex: pendrive) para ser encontrada.</li></ul>
+                    ${generateQuizHTML('aula7', [
+                        { q: "Qual é a tática de Engenharia Social que se baseia na criação de uma história ou cenário falso?", a: 0, options: ["Pretexto", "Phishing", "Tailgating"] },
+                        { q: "Entrar em uma área restrita colado a uma pessoa autorizada é chamado de:", a: 2, options: ["Baiting", "Dumpster Diving", "Tailgating"] },
+                        { q: "A segurança humana é considerada o elo mais ___ em qualquer sistema.", a: 1, options: ["Forte", "Fraco", "Inexistente"] }
+                    ])}
+                `
+            },
+            'aula8': {
+                title: '🧱 Aula 8: Fundamentos de Defesa',
+                subtitle: 'Firewalls e Antivírus: As Primeiras Linhas de Defesa',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Aprender sobre as ferramentas essenciais de defesa.</p>
+                    <div class="analogy">O Firewall é o Porteiro (rede) e o Antivírus é o Guarda (interno).</div>
+                    <h3>Firewall</h3>
+                    <ul><li>Filtra tráfego baseado em regras (IPs, Portas).</li><li>Stateful lembra o contexto da conexão.</li></ul>
+                    <h3>Antivírus</h3>
+                    <ul><li>**Assinatura:** Detecta ameaças conhecidas (banco de dados).</li><li>**Comportamental:** Detecta ameaças novas (zero-day) pelo que fazem.</li></ul>
+                    ${generateQuizHTML('aula8', [
+                        { q: "Qual método do Antivírus é mais eficiente contra ataques 'zero-day' (novos e desconhecidos)?", a: 2, options: ["Detecção por Assinatura", "Filtro de Pacotes", "Detecção Comportamental"] },
+                        { q: "A regra final de um firewall é sempre 'Deny All' (Negar Tudo). Por quê?", a: 0, options: ["Garantir que nada não permitido entre", "Melhorar a velocidade da rede", "Gerar relatórios de log"] },
+                        { q: "Um Firewall Stateful (com estado) lembra o ___ de uma conexão.", a: 1, options: ["Conteúdo do pacote", "Contexto", "O nome do usuário"] }
+                    ])}
+                `
+            },
+            'aula9': {
+                title: '🔐 Aula 9: Criptografia Simétrica e Assimétrica',
+                subtitle: 'O Segredo da Confidencialidade: Chaves e Algoritmos',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Diferenciar os dois principais tipos de criptografia.</p>
+                    <div class="analogy">Simétrica (mesma chave) é como um cofre simples; Assimétrica (par de chaves) é como um cadeado com chave mestra.</div>
+                    <h3>Criptografia</h3>
+                    <ul><li>**Simétrica (AES):** Rápida, usa uma chave única.</li><li>**Assimétrica (RSA):** Lenta, usa Chave Pública/Privada, resolve o problema de troca de chaves.</li></ul>
+                    ${generateQuizHTML('aula9', [
+                        { q: "Qual tipo de criptografia é mais rápido e ideal para criptografar grandes volumes de dados?", a: 0, options: ["Simétrica", "Assimétrica", "Função Hash"] },
+                        { q: "O que o usuário deve manter em segredo na criptografia Assimétrica?", a: 1, options: ["A Chave Pública", "A Chave Privada", "O Algoritmo de Hash"] },
+                        { q: "O protocolo HTTPS usa qual combinação de criptografia?", a: 2, options: ["Apenas Simétrica", "Apenas Assimétrica", "Simétrica para dados e Assimétrica para troca de chaves"] }
+                    ])}
+                `
+            },
+            'aula10': {
+                title: '✍️ Aula 10: Hashes e Assinaturas Digitais',
+                subtitle: 'Garantindo a Integridade e Autenticidade (O Contrato Assinado)',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Entender Funções Hash e Assinaturas Digitais.</p>
+                    <div class="analogy">Hash é a impressão digital do arquivo.</div>
+                    <h3>Hash e Assinatura</h3>
+                    <ul><li>**Hash (SHA-256):** Garante a **Integridade** (impossível reverter).</li><li>**Assinatura Digital:** Usa a **Chave Privada** para provar a **Autenticidade** (quem assinou) de um Hash.</li></ul>
+                    ${generateQuizHTML('aula10', [
+                        { q: "Qual propriedade essencial de uma Função Hash a impede de ser revertida ao arquivo original?", a: 0, options: ["Irreversibilidade (One-Way)", "Resistência à Colisão", "Tamanho Fixo"] },
+                        { q: "O principal pilar da CIA garantido pela Função Hash é:", a: 1, options: ["Confidencialidade", "Integridade", "Disponibilidade"] },
+                        { q: "Uma Assinatura Digital é criada criptografando o Hash da mensagem com qual chave do remetente?", a: 2, options: ["Chave Simétrica", "Chave Pública", "Chave Privada"] }
+                    ])}
+                `
+            },
+            'aula11': {
+                title: '📜 Aula 11: PKI e Certificados Digitais',
+                subtitle: 'Infraestrutura de Chave Pública (PKI) e o Símbolo do Cadeado (HTTPS)',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Entender a Infraestrutura de Chave Pública (PKI) e Certificados Digitais.</p>
+                    <div class="analogy">O Certificado Digital é o passaporte que atesta que uma Chave Pública pertence a um site real.</div>
+                    <h3>PKI e CAs</h3>
+                    <ul><li>**PKI:** O sistema global que gere a confiança nas chaves públicas.</li><li>**CAs (Autoridades Certificadoras):** Entidades que assinam digitalmente os certificados.</li><li>**Uso:** Essencial para o funcionamento do HTTPS e confiança online.</li></ul>
+                    ${generateQuizHTML('aula11', [
+                        { q: "Qual é a sigla do sistema global que gerencia a confiança em chaves públicas e certificados?", a: 0, options: ["PKI", "TLS", "VPN"] },
+                        { q: "Qual entidade verifica a identidade de um site e assina digitalmente seu Certificado?", a: 2, options: ["Um Firewall", "Um Antivírus", "Autoridade Certificadora (CA)"] },
+                        { q: "O que o Certificado Digital atesta, principalmente?", a: 1, options: ["Que o site é rápido", "Que a Chave Pública pertence àquele site", "Que a conexão é UDP"] }
+                    ])}
+                `
+            },
+            'aula12': {
+                title: '👤 Aula 12: AAA: Autenticação, Autorização e Contabilidade',
+                subtitle: 'Controlando o Acesso: Quem Você É, O Que Você Pode Fazer e O Que Você Fez',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Entender os três pilares do controle de acesso.</p>
+                    <div class="analogy">RG (Autenticação), Permissão (Autorização), Câmera de Segurança (Contabilidade).</div>
+                    <h3>AAA</h3>
+                    <ul><li>**Autenticação:** Provar identidade (Senhas, Biometria).</li><li>**Autorização:** Definir permissões (Mínimo Privilégio).</li><li>**Contabilidade:** Rastrear ações (Logs).</li></ul>
+                    ${generateQuizHTML('aula12', [
+                        { q: "Qual pilar do AAA define as permissões que um usuário terá no sistema?", a: 1, options: ["Autenticação", "Autorização", "Contabilidade"] },
+                        { q: "Usar uma senha e um token físico (MFA) usa dois fatores de:", a: 0, options: ["Autenticação", "Autorização", "Contabilidade"] },
+                        { q: "O Princípio do Mínimo Privilégio está mais diretamente ligado a qual pilar?", a: 2, options: ["Contabilidade", "Autenticação", "Autorização"] }
+                    ])}
+                `
+            },
+            'aula13': {
+                title: '🔥 Aula 13: Firewalls Avançados',
+                subtitle: 'Estratégias de Defesa Profundas: WAF e Next-Generation',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Avançar para modelos de firewalls mais inteligentes (NGFW, WAF).</p>
+                    <div class="analogy">NGFW abre a carta para ler o conteúdo; WAF é o segurança particular do site.</div>
+                    <h3>Avançados</h3>
+                    <ul><li>**NGFW (Next-Generation):** Usa Inspeção Profunda (DPI) para analisar o conteúdo e o aplicativo.</li><li>**WAF (Web Application Firewall):** Protege especificamente aplicações web (sites) contra ataques como SQL Injection.</li><li>**DMZ:** Zona isolada para servidores públicos.</li></ul>
+                    ${generateQuizHTML('aula13', [
+                        { q: "Qual firewall é ideal para proteger um site contra o ataque de SQL Injection?", a: 0, options: ["WAF", "NGFW", "Firewall de Pacotes"] },
+                        { q: "A Inspeção Profunda de Pacotes (DPI) está associada a qual tipo de firewall?", a: 2, options: ["Firewall Stateful", "Firewall de Filtro", "Firewall de Próxima Geração (NGFW)"] },
+                        { q: "Qual é a área isolada na rede onde servidores públicos (como o webserver) são colocados?", a: 1, options: ["LAN", "DMZ", "VPN"] }
+                    ])}
+                `
+            },
+            'aula14': {
+                title: '🚨 Aula 14: IDS, IPS e Honeypots',
+                subtitle: 'Monitoramento, Prevenção e Engano (Detetives e Iscas)',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Entender a diferença entre detecção, prevenção e isca.</p>
+                    <div class="analogy">IDS (Alarme) só avisa; IPS (Bloqueio) avisa E tranca a porta.</div>
+                    <h3>IDS, IPS, Honeypot</h3>
+                    <ul><li>**IDS (Detecção):** Monitora e alerta (Passivo).</li><li>**IPS (Prevenção):** Monitora e bloqueia ativamente (Em linha).</li><li>**Honeypot:** Sistema falso para atrair e coletar inteligência sobre o atacante.</li></ul>
+                    ${generateQuizHTML('aula14', [
+                        { q: "Qual sistema de segurança tem a capacidade de ativamente *derrubar* o tráfego malicioso?", a: 2, options: ["Honeypot", "IDS", "IPS"] },
+                        { q: "O principal objetivo de um Honeypot é:", a: 0, options: ["Coletar inteligência sobre o atacante", "Bloquear o tráfego do firewall", "Garantir a confidencialidade dos dados"] },
+                        { q: "Um IDS monitora o tráfego de forma passiva, o que significa que ele opera:", a: 1, options: ["Em linha (bloqueando)", "Fora de linha (apenas copiando)", "Apenas na Camada 3"] }
+                    ])}
+                `
+            },
+            'aula15': {
+                title: '🛣️ Aula 15: VPNs e Protocolos Seguros',
+                subtitle: 'Túneis Criptografados (TLS, SSH, IPsec)',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Entender a necessidade e o funcionamento dos túneis criptografados.</p>
+                    <div class="analogy">VPN é o túnel secreto criptografado na estrada pública (Internet).</div>
+                    <h3>Túneis e Protocolos</h3>
+                    <ul><li>**VPN:** Cria um túnel criptografado para acesso remoto seguro.</li><li>**SSH:** Usado para conexão remota segura com o Terminal Linux.</li><li>**IPsec:** Protocolo de baixo nível (Camada 3) muito usado para construir túneis VPN robustos.</li></ul>
+                    ${generateQuizHTML('aula15', [
+                        { q: "Qual é o protocolo usado para acesso seguro ao terminal de linha de comando remotamente?", a: 1, options: ["TLS", "SSH", "FTP"] },
+                        { q: "A VPN fornece primariamente qual pilar da CIA ao usar redes públicas?", a: 0, options: ["Confidencialidade", "Disponibilidade", "Contabilidade"] },
+                        { q: "O protocolo IPsec opera em qual camada do Modelo OSI?", a: 2, options: ["Camada 7 (Aplicação)", "Camada 4 (Transporte)", "Camada 3 (Rede)"] }
+                    ])}
+                `
+            },
+            'aula16': {
+                title: '📶 Aula 16: Redes Sem Fio Seguras',
+                subtitle: 'Padrões de Criptografia (WEP, WPA2, WPA3) e Melhores Práticas',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Entender a evolução da segurança Wi-Fi.</p>
+                    <div class="analogy">A segurança do Wi-Fi é a qualidade da fechadura do seu portão.</div>
+                    <h3>Padrões</h3>
+                    <ul><li>**WEP:** Obsoleto e facilmente quebrado.</li><li>**WPA2:** Padrão antigo, usa AES, mínimo aceitável.</li><li>**WPA3:** Padrão atual, oferece criptografia individualizada e maior proteção.</li></ul>
+                    ${generateQuizHTML('aula16', [
+                        { q: "Qual é o padrão de segurança Wi-Fi mais atual e recomendado?", a: 2, options: ["WEP", "WPA2", "WPA3"] },
+                        { q: "Por que o padrão WEP é considerado totalmente inseguro hoje?", a: 0, options: ["Pode ser quebrado em minutos", "Usa a criptografia AES", "Apenas suporta senhas longas"] },
+                        { q: "Ocultar o nome da rede (SSID) é uma medida de segurança forte?", a: 1, options: ["Sim, é o ideal", "Não, apenas diminui a visibilidade", "Apenas se usado com WEP"] }
+                    ])}
+                `
+            },
+            'aula17': {
+                title: '⚙️ Aula 17: Endurecimento (Hardening) do Linux',
+                subtitle: 'Tornando o Sistema Imune: Removendo Vulnerabilidades',
+                content: `
+                    <h2>🎯 Objetivo da Aula</h2><p>Aplicar o conhecimento para 'endurecer' (hardening) um sistema Linux.</p>
+                    <div class="analogy">Hardening é reformar a casa para segurança máxima, removendo janelas e reforçando portas.</div>
+                    <h3>Práticas</h3>
+                    <ul><li>**Minimização da Superfície de Ataque:** Remover ou desativar serviços desnecessários.</li><li>**Patches:** Manter o SO e o Kernel atualizados.</li><li>**Firewall Local:** Configurar o Iptables/UFW.</li></ul>
+                    ${generateQuizHTML('aula17', [
+                        { q: "Qual é o objetivo principal do 'Hardening' de um sistema operacional?", a: 1, options: ["Aumentar a velocidade do processador", "Minimizar a superfície de ataque", "Adicionar mais serviços"] },
+                        { q: "O comando 'systemctl disable ftp' (desativar um serviço) se enquadra em qual prática de hardening?", a: 0, options: ["Remoção de serviços desnecessários", "Instalação de Firewall", "Auditoria de Logs"] },
+                        { q: "Em um sistema endurecido, deve-se sempre seguir o Princípio do:", a: 2, options: ["Máximo Privilégio", "Acesso Total", "Mínimo Privilégio"] }
+                    ])}
+                `
+            }
+        };
+
+
+        // =========================================================
+        // Funções de Interatividade (JavaScript)
+        // =========================================================
+
+        function generateQuizHTML(lessonId, questions) {
+            let html = `
+                <div class="interactive-box">
+                    <h3>🏆 Quiz da Aula ${lessonId.replace('aula', '')} (3 Perguntas)</h3>
+                    <p>Responda para obter a nota máxima e desbloquear a próxima aula.</p>
+            `;
+            
+            questions.forEach((q, index) => {
+                html += `
+                    <div class="quiz-question" id="q-${lessonId}-${index}">
+                        <p><strong>${index + 1}. ${q.q}</strong></p>
+                        ${q.options.map((opt, optIndex) => `
+                            <div class="quiz-option" 
+                                data-lesson="${lessonId}" 
+                                data-qindex="${index}" 
+                                data-answer="${optIndex}" 
+                                data-correct="${q.a === optIndex}" 
+                                onclick="checkQuiz(this, ${q.a})">
+                                ${opt}
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            });
+
+            html += `
+                <div class="quiz-result" id="quiz-result-${lessonId}">
+                    Sua pontuação atual: ${progress[lessonId] || 0}/${QUIZ_MAX_SCORE}
+                </div>
+                </div>
+            `;
+            return html;
+        }
+
+
+        function checkQuiz(element, correctAnswerIndex) {
+            const lessonId = element.getAttribute('data-lesson');
+            const qIndex = parseInt(element.getAttribute('data-qindex'));
+            const isCorrect = element.getAttribute('data-correct') === 'true';
+            
+            // O pai da pergunta
+            const questionBox = document.getElementById(`q-${lessonId}-${qIndex}`);
+            const allOptions = questionBox.querySelectorAll('.quiz-option');
+
+            // Verifica se a questão já foi respondida
+            if (questionBox.getAttribute('data-answered') === 'true') {
+                return;
+            }
+            
+            questionBox.setAttribute('data-answered', 'true');
+            let currentScore = progress[lessonId] || 0;
+
+            // Aplica estilos e desabilita opções
+            allOptions.forEach((opt, index) => {
+                opt.style.pointerEvents = 'none';
+                if (index === correctAnswerIndex) {
+                    opt.classList.add('correct');
+                }
+                if (opt.getAttribute('data-answer') === element.getAttribute('data-answer')) {
+                    opt.classList.add(isCorrect ? 'correct' : 'incorrect');
+                }
+            });
+
+            // Atualiza a pontuação
+            if (isCorrect) {
+                // Se o aluno acertou e não tinha acertado antes (score < qIndex + 1)
+                if (currentScore < qIndex + 1) {
+                    currentScore++;
+                    progress[lessonId] = currentScore;
+                    saveProgress();
+                }
+            } else {
+                // Se errou, a pontuação para essa aula é reiniciada para a questão anterior
+                // O aluno precisa responder essa questão e as seguintes novamente
+                progress[lessonId] = qIndex; // Pontuação é o índice da questão anterior (qIndex é 0-based)
+                saveProgress();
+            }
+
+
+            // Atualiza o resultado
+            const resultElement = document.getElementById(`quiz-result-${lessonId}`);
+            resultElement.textContent = `Sua pontuação: ${progress[lessonId]}/${QUIZ_MAX_SCORE}`;
+            
+            if (progress[lessonId] === QUIZ_MAX_SCORE) {
+                resultElement.classList.add('passed');
+                resultElement.classList.remove('failed');
+                resultElement.innerHTML = `✔️ **Aula Concluída com Nota Máxima!** (${QUIZ_MAX_SCORE}/${QUIZ_MAX_SCORE}) <br> A próxima aula foi desbloqueada no menu.`;
+                
+                // Desbloqueia a próxima aula
+                const nextLessonNumber = parseInt(lessonId.replace('aula', '')) + 1;
+                if (nextLessonNumber <= LESSON_COUNT) {
+                    const nextLessonId = `aula${nextLessonNumber}`;
+                    loadLesson(nextLessonId); // Recarrega a próxima aula para atualizar o status do cadeado
+                }
+
+            } else if (isCorrect) {
+                resultElement.classList.remove('passed', 'failed');
+                resultElement.textContent = `Sua pontuação: ${progress[lessonId]}/${QUIZ_MAX_SCORE}. Parabéns, continue!`;
+
+                // Recarrega a aula para limpar o estado das outras questões e forçar o reinício do quiz
+                setTimeout(() => {
+                    alert(`Parabéns! Você acertou a questão ${qIndex + 1}. A próxima questão está liberada.`);
+                    loadLesson(lessonId);
+                }, 1000); 
+
+            } else {
+                resultElement.classList.add('failed');
+                resultElement.classList.remove('passed');
+                resultElement.innerHTML = `❌ Sua pontuação: ${progress[lessonId]}/${QUIZ_MAX_SCORE}. Resposta incorreta! Sua pontuação foi reiniciada para ${progress[lessonId]}. Você precisa refazer a última questão e as seguintes para avançar.`;
+            }
+
+            updateSidebarStatus();
+        }
+
+        function loadLesson(lessonId) {
+            const lesson = lessons[lessonId];
+            const container = document.getElementById('lesson-container');
+            const lessonNumber = parseInt(lessonId.replace('aula', ''));
+            
+            // 1. Verifica se a aula está bloqueada
+            if (!isLessonUnlocked(lessonId)) {
+                const previousLessonNumber = lessonNumber - 1;
+                container.innerHTML = `
+                    <div class="lock-message">
+                        <h2>🔒 Aula ${lessonNumber} Bloqueada</h2>
+                        <p>Para acessar esta aula, você deve primeiro concluir a **Aula ${previousLessonNumber}** com a **Nota Máxima** (3/3) no quiz.</p>
+                        <p>Volte à Aula ${previousLessonNumber} para garantir seu progresso!</p>
+                    </div>
+                `;
+            } else {
+                // 2. Se estiver desbloqueada, carrega o conteúdo
+                container.innerHTML = `
+                    <h1>${lesson.title}</h1>
+                    <p>${lesson.subtitle}</p>
+                    <hr>
+                    ${lesson.content}
+                `;
+            }
+            
+            // 3. Atualiza o estado "ativo" no menu lateral
+            document.querySelectorAll('.lesson-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('data-id') === lessonId) {
+                    link.classList.add('active');
+                }
+            });
+
+            // 4. Atualiza o URL e o Status da Barra Lateral
+            history.pushState(null, null, `#${lessonId}`);
+            updateSidebarStatus();
+        }
+
+        // Inicialização: Carrega a aula padrão (Aula 1) e configura a navegação.
+        document.addEventListener('DOMContentLoaded', () => {
+            const initialLesson = window.location.hash.substring(1) || 'aula1';
+            updateSidebarStatus(); // Configura o status inicial dos cadeados
+
+            // Lógica de navegação
+            document.querySelectorAll('.lesson-link').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    const lessonId = link.getAttribute('data-id');
+                    
+                    // Permite o acesso apenas se estiver desbloqueado
+                    if (link.classList.contains('unlocked')) {
+                        e.preventDefault();
+                        loadLesson(lessonId);
+                    } else {
+                        // Se estiver bloqueado, mostra o pop-up
+                        e.preventDefault();
+                        alert(`Aula ${lessonId.replace('aula', '')} Bloqueada! Você precisa da nota máxima na aula anterior.`);
+                        loadLesson(lessonId); // Carrega a tela de bloqueio
+                    }
+                });
+            });
+
+            window.addEventListener('popstate', () => {
+                const lessonId = window.location.hash.substring(1) || 'aula1';
+                loadLesson(lessonId);
+            });
+
+            // Carrega a aula inicial após a configuração de status
+            loadLesson(initialLesson);
+        });
+
+    </script>
+</body>
+</html>
